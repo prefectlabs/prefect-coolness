@@ -1,7 +1,7 @@
 from uuid import UUID
 
-import orjson
 import pendulum
+import pydantic_core
 import rich.console
 from websockets.client import connect
 from websockets.exceptions import ConnectionClosedError
@@ -49,9 +49,9 @@ async def subscribe(
             socket_url, subprotocols=["prefect"], open_timeout=None
         ) as websocket:
             await websocket.send(
-                orjson.dumps({"type": "auth", "token": token}).decode()
+                pydantic_core.to_json({"type": "auth", "token": token}).decode()
             )
-            message = orjson.loads(await websocket.recv())
+            message = pydantic_core.from_json(await websocket.recv())
 
             if message["type"] != "auth_success":
                 console.print(
@@ -69,11 +69,11 @@ async def subscribe(
                 },
             }
 
-            await websocket.send(orjson.dumps(filter_message).decode())
+            await websocket.send(pydantic_core.to_json(filter_message).decode())
 
             try:
                 while True:
-                    message = orjson.loads(await websocket.recv())
+                    message = pydantic_core.from_json(await websocket.recv())
                     now = pendulum.now("UTC")
                     event = Event.parse_obj(message["event"])
                     if event.id in already_seen:
